@@ -1,141 +1,235 @@
 import { useEffect, useState } from 'react';
 import api from '../api';
 
+const CONNECTOR_COLORS = {
+  TACTICAL_RMM: 'bg-blue-900 text-blue-300',
+  UNTANGLE_ETM: 'bg-orange-900 text-orange-300',
+  AZURE_BACKUP: 'bg-cyan-900 text-cyan-300',
+  WEBROOT_MSP: 'bg-green-900 text-green-300',
+  DEFAULT: 'bg-gray-800 text-gray-400',
+};
+
+const SEVERITY_COLORS = {
+  CRITICAL: 'bg-red-900 text-red-300',
+  HIGH: 'bg-orange-900 text-orange-300',
+  MEDIUM: 'bg-yellow-900 text-yellow-300',
+  LOW: 'bg-blue-900 text-blue-300',
+  INFO: 'bg-gray-800 text-gray-400',
+};
+
+function ConnectorBadge({ type }) {
+  const color = CONNECTOR_COLORS[type] || CONNECTOR_COLORS.DEFAULT;
+  return (
+    <span className={`text-xs px-2 py-0.5 rounded ${color}`}>
+      {type.replace('_', ' ')}
+    </span>
+  );
+}
+
+function StatusDot({ online }) {
+  return (
+    <span className={`inline-block w-2 h-2 rounded-full mr-2 ${online ? 'bg-green-400' : 'bg-gray-600'}`} />
+  );
+}
+
 export default function Dashboard() {
-  const [stats, setStats] = useState({ msps: 0, tenants: 0, connectors: 0 });
+  const [agents, setAgents] = useState([]);
+  const [devices, setDevices] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [connectors, setConnectors] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchStats = async () => {
+    const fetchAll = async () => {
       try {
-        const [msps, tenants, connectors] = await Promise.all([
-          api.get('/msps'),
-          api.get('/tenants'),
+        const [agentsRes, devicesRes, alertsRes, connectorsRes] = await Promise.all([
+          api.get('/agents'),
+          api.get('/devices'),
+          api.get('/alerts'),
           api.get('/connectors'),
         ]);
-        setStats({
-          msps: msps.data.length,
-          tenants: tenants.data.length,
-          connectors: connectors.data.length,
-        });
+        setAgents(agentsRes.data);
+        setDevices(devicesRes.data);
+        setAlerts(alertsRes.data);
+        setConnectors(connectorsRes.data);
       } catch (err) {
-        console.error('Failed to fetch stats:', err);
+        console.error('Failed to fetch dashboard data:', err);
       } finally {
         setLoading(false);
       }
     };
-    fetchStats();
+    fetchAll();
   }, []);
 
-  return (
-    <div>
-      <main className="p-6">
-        <h2 className="text-xl font-semibold mb-6">Dashboard</h2>
+  const agentsOnline = agents.filter(a => a.isOnline).length;
+  const devicesOnline = devices.filter(d => d.isOnline).length;
+  const connectorsHealthy = connectors.filter(c => c.syncStatus === 'ok').length;
+  const criticalAlerts = alerts.filter(a => a.severity === 'CRITICAL').length;
+  const highAlerts = alerts.filter(a => a.severity === 'HIGH').length;
 
-        {loading ? (
-          <p className="text-gray-400">Loading...</p>
+  const allEndpoints = [
+    ...agents.map(a => ({ ...a, _kind: 'agent' })),
+    ...devices.map(d => ({ ...d, _kind: 'device' })),
+  ].sort((a, b) => (b.isOnline ? 1 : 0) - (a.isOnline ? 1 : 0));
+
+  if (loading) return <div className="p-6 text-gray-400">Loading...</div>;
+
+  return (
+    <div className="p-6 space-y-6">
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <SummaryCard
+          label="Agents Online"
+          value={`${agentsOnline}/${agents.length}`}
+          color="green"
+          sub={`${agents.length - agentsOnline} offline`}
+        />
+        <SummaryCard
+          label="Devices Online"
+          value={`${devicesOnline}/${devices.length}`}
+          color="blue"
+          sub="firewalls & network"
+        />
+        <SummaryCard
+          label="Active Alerts"
+          value={alerts.length}
+          color={alerts.length > 0 ? "red" : "green"}
+          sub={`${criticalAlerts} critical, ${highAlerts} high`}
+        />
+        <SummaryCard
+          label="Connectors"
+          value={`${connectorsHealthy}/${connectors.length}`}
+          color="purple"
+          sub="healthy"
+        />
+      </div>
+
+      {/* Unified Endpoint Table */}
+      <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+          <h3 className="font-semibold text-white">All Endpoints</h3>
+          <span className="text-sm text-gray-400">{allEndpoints.length} total</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-800">
+                <th className="text-left px-5 py-3 text-gray-500 font-medium">Hostname / Name</th>
+                <th className="text-left px-5 py-3 text-gray-500 font-medium">Type</th>
+                <th className="text-left px-5 py-3 text-gray-500 font-medium">Connector</th>
+                <th className="text-left px-5 py-3 text-gray-500 font-medium">OS / Platform</th>
+                <th className="text-left px-5 py-3 text-gray-500 font-medium">Status</th>
+                <th className="text-left px-5 py-3 text-gray-500 font-medium">Last Seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allEndpoints.map(ep => (
+                <tr key={ep.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
+                  <td className="px-5 py-3 text-white font-medium">
+                    {ep.hostname || ep.name || '—'}
+                  </td>
+                  <td className="px-5 py-3 text-gray-400">
+                    {ep._kind === 'agent' ? 'Agent' : ep.type || 'Device'}
+                  </td>
+                  <td className="px-5 py-3">
+                    <ConnectorBadge type={ep.connectorType} />
+                  </td>
+                  <td className="px-5 py-3 text-gray-400">
+                    {ep.platform || ep.osVersion || '—'}
+                  </td>
+                  <td className="px-5 py-3">
+                    <span className={`flex items-center ${ep.isOnline ? 'text-green-400' : 'text-gray-500'}`}>
+                      <StatusDot online={ep.isOnline} />
+                      {ep.isOnline ? 'Online' : 'Offline'}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-gray-500">
+                    {ep.lastSeenAt ? new Date(ep.lastSeenAt).toLocaleString() : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Alert Feed */}
+      <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+          <h3 className="font-semibold text-white">Active Alerts</h3>
+          <span className="text-sm text-gray-400">{alerts.length} open</span>
+        </div>
+        {alerts.length === 0 ? (
+          <div className="px-5 py-8 text-center text-gray-500">
+            ✓ No active alerts
+          </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-            <StatCard label="MSPs" value={stats.msps} color="blue" />
-            <StatCard label="Tenants" value={stats.tenants} color="green" />
-            <StatCard label="Connectors" value={stats.connectors} color="purple" />
+          <div className="divide-y divide-gray-800">
+            {alerts.map(alert => (
+              <div key={alert.id} className="px-5 py-4 flex items-start justify-between hover:bg-gray-800/30">
+                <div className="flex-1 mr-4">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className={`text-xs px-2 py-0.5 rounded ${SEVERITY_COLORS[alert.severity] || SEVERITY_COLORS.INFO}`}>
+                      {alert.severity}
+                    </span>
+                    <ConnectorBadge type={alert.connectorType} />
+                  </div>
+                  <p className="text-white text-sm">{alert.title}</p>
+                  {alert.message && <p className="text-gray-500 text-xs mt-0.5">{alert.message}</p>}
+                </div>
+                <span className="text-gray-600 text-xs whitespace-nowrap">
+                  {new Date(alert.createdAt).toLocaleString()}
+                </span>
+              </div>
+            ))}
           </div>
         )}
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <AgentSummary />
-          <AlertSummary />
+      {/* Connector Health */}
+      <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-gray-800">
+          <h3 className="font-semibold text-white">Connector Health</h3>
         </div>
-      </main>
+        <div className="divide-y divide-gray-800">
+          {connectors.map(c => (
+            <div key={c.id} className="px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <ConnectorBadge type={c.type} />
+                <span className="text-white text-sm">{c.label}</span>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-gray-500">
+                {c.lastSyncAt && <span>Last sync: {new Date(c.lastSyncAt).toLocaleString()}</span>}
+                <span className={
+                  c.syncStatus === 'ok' ? 'text-green-400' :
+                  c.syncStatus?.startsWith('stubbed') ? 'text-yellow-400' :
+                  c.syncStatus ? 'text-red-400' : 'text-gray-600'
+                }>
+                  {c.syncStatus || 'never synced'}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
     </div>
   );
 }
 
-function StatCard({ label, value, color }) {
+function SummaryCard({ label, value, color, sub }) {
   const colors = {
-    blue: 'text-blue-400',
     green: 'text-green-400',
+    blue: 'text-blue-400',
     purple: 'text-purple-400',
+    red: 'text-red-400',
   };
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
       <p className="text-gray-400 text-sm">{label}</p>
       <p className={`text-3xl font-bold mt-1 ${colors[color]}`}>{value}</p>
-    </div>
-  );
-}
-
-function AgentSummary() {
-  const [agents, setAgents] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api.get('/agents')
-      .then(res => setAgents(res.data))
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
-
-  const online = agents.filter(a => a.isOnline).length;
-
-  return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="font-semibold">Agents</h3>
-        <span className="text-sm text-gray-400">{online}/{agents.length} online</span>
-      </div>
-      {loading ? <p className="text-gray-400 text-sm">Loading...</p> : (
-        <div className="space-y-2 max-h-64 overflow-y-auto">
-          {agents.map(agent => (
-            <div key={agent.id} className="flex items-center justify-between text-sm">
-              <span className="text-gray-300">{agent.hostname}</span>
-              <span className={`text-xs px-2 py-0.5 rounded ${agent.isOnline ? 'bg-green-900 text-green-300' : 'bg-gray-800 text-gray-500'}`}>
-                {agent.isOnline ? 'online' : 'offline'}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AlertSummary() {
-  const [alerts, setAlerts] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api.get('/alerts')
-      .then(res => setAlerts(res.data))
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
-
-  return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="font-semibold">Active Alerts</h3>
-        <span className="text-sm text-gray-400">{alerts.length} open</span>
-      </div>
-      {loading ? <p className="text-gray-400 text-sm">Loading...</p> : (
-        <div className="space-y-2 max-h-64 overflow-y-auto">
-          {alerts.length === 0 ? (
-            <p className="text-gray-500 text-sm">No active alerts</p>
-          ) : alerts.map(alert => (
-            <div key={alert.id} className="flex items-center justify-between text-sm">
-              <span className="text-gray-300 truncate mr-2">{alert.title}</span>
-              <span className={`text-xs px-2 py-0.5 rounded flex-shrink-0 ${
-                alert.severity === 'CRITICAL' ? 'bg-red-900 text-red-300' :
-                alert.severity === 'HIGH' ? 'bg-orange-900 text-orange-300' :
-                alert.severity === 'MEDIUM' ? 'bg-yellow-900 text-yellow-300' :
-                'bg-gray-800 text-gray-400'
-              }`}>
-                {alert.severity}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      {sub && <p className="text-gray-600 text-xs mt-1">{sub}</p>}
     </div>
   );
 }

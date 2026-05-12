@@ -1,0 +1,236 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── PLATFORM LEVEL ───────────────────────────────────────────────
+
+model Msp {
+  id           String   @id @default(uuid())
+  name         String
+  slug         String   @unique
+  email        String
+  phone        String?
+  logoUrl      String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenants      Tenant[]
+  users        User[]
+  connectors   Connector[]
+
+  @@map("msps")
+}
+
+// ─── TENANT LEVEL ─────────────────────────────────────────────────
+
+model Tenant {
+  id           String   @id @default(uuid())
+  mspId        String
+  name         String
+  slug         String
+  email        String?
+  phone        String?
+  address      String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  msp          Msp        @relation(fields: [mspId], references: [id])
+  users        User[]
+  agents       Agent[]
+  devices      Device[]
+  connectors   Connector[]
+  alerts       Alert[]
+  jobs         Job[]
+
+  @@unique([mspId, slug])
+  @@map("tenants")
+}
+
+// ─── USERS ────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  mspId        String?
+  tenantId     String?
+  email        String   @unique
+  passwordHash String
+  firstName    String?
+  lastName     String?
+  role         UserRole @default(TECHNICIAN)
+  isActive     Boolean  @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  msp          Msp?    @relation(fields: [mspId], references: [id])
+  tenant       Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@map("users")
+}
+
+enum UserRole {
+  SUPER_ADMIN    // Platform level - you
+  MSP_ADMIN      // MSP owner/admin
+  MSP_TECH       // MSP technician
+  TECHNICIAN     // Tenant-level tech
+  READ_ONLY      // View only
+}
+
+// ─── CONNECTORS ───────────────────────────────────────────────────
+
+model Connector {
+  id           String          @id @default(uuid())
+  mspId        String?
+  tenantId     String?
+  type         ConnectorType
+  label        String
+  baseUrl      String?
+  credentials  Json
+  isActive     Boolean         @default(true)
+  lastSyncAt   DateTime?
+  syncStatus   String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  msp          Msp?    @relation(fields: [mspId], references: [id])
+  tenant       Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@map("connectors")
+}
+
+enum ConnectorType {
+  TACTICAL_RMM
+  UNTANGLE_ETM
+  WEBROOT_MSP
+  AZURE_BACKUP
+  VEEAM
+  MICROSOFT_365
+  CONNECTWISE_MANAGE
+  AUTOTASK
+  CROWDSTRIKE
+  SENTINELONE
+  DATTO
+  ACRONIS
+  ITFLOW
+}
+
+// ─── AGENTS ───────────────────────────────────────────────────────
+
+model Agent {
+  id             String   @id @default(uuid())
+  tenantId       String
+  connectorType  ConnectorType
+  externalId     String
+  hostname       String
+  platform       String?
+  osVersion      String?
+  ipAddress      String?
+  isOnline       Boolean  @default(false)
+  lastSeenAt     DateTime?
+  agentVersion   String?
+  tags           String[]
+  rawData        Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  alerts         Alert[]
+
+  @@unique([tenantId, connectorType, externalId])
+  @@map("agents")
+}
+
+// ─── DEVICES ──────────────────────────────────────────────────────
+
+model Device {
+  id             String   @id @default(uuid())
+  tenantId       String
+  connectorType  ConnectorType
+  externalId     String?
+  name           String
+  type           String?
+  ipAddress      String?
+  macAddress     String?
+  isOnline       Boolean  @default(false)
+  lastSeenAt     DateTime?
+  rawData        Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  alerts         Alert[]
+
+  @@map("devices")
+}
+
+// ─── ALERTS ───────────────────────────────────────────────────────
+
+model Alert {
+  id           String      @id @default(uuid())
+  tenantId     String
+  agentId      String?
+  deviceId     String?
+  connectorType ConnectorType
+  severity     AlertSeverity
+  title        String
+  message      String?
+  isResolved   Boolean     @default(false)
+  resolvedAt   DateTime?
+  rawData      Json?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  agent        Agent?   @relation(fields: [agentId], references: [id])
+  device       Device?  @relation(fields: [deviceId], references: [id])
+
+  @@map("alerts")
+}
+
+enum AlertSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+// ─── JOBS ─────────────────────────────────────────────────────────
+
+model Job {
+  id           String    @id @default(uuid())
+  tenantId     String?
+  type         String
+  status       JobStatus @default(PENDING)
+  payload      Json?
+  result       Json?
+  error        String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id])
+
+  @@map("jobs")
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}

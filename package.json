@@ -1,0 +1,40 @@
+{
+  "name": "netops-v2",
+  "version": "2.0.0",
+  "description": "NetOps Central v2",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "build": "vite build",
+    "prisma:migrate": "npx prisma migrate dev",
+    "prisma:generate": "npx prisma generate"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "^7.7.0",
+    "@tanstack/react-query": "^5.100.9",
+    "@vitejs/plugin-react": "^6.0.1",
+    "axios": "^1.16.0",
+    "bcryptjs": "^3.0.3",
+    "bullmq": "^5.75.2",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-validator": "^7.3.2",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.10.1",
+    "pg": "^8.20.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "react-router-dom": "^7.15.0",
+    "redis": "^5.12.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.0",
+    "nodemon": "^3.1.14",
+    "prisma": "^7.7.0",
+    "tailwindcss": "^4.3.0"
+  }
+}

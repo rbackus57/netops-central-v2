@@ -1,7 +1,35 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import Connectors from './pages/Connectors';
+
+const Nav = () => {
+  const { user, logout } = useAuth();
+  return (
+    <nav className="bg-gray-900 border-b border-gray-800 px-6 py-4 flex items-center justify-between">
+      <div className="flex items-center gap-6">
+        <span className="font-bold text-lg text-white">NetOps Central <span className="text-gray-500 text-sm">v2.0</span></span>
+        <div className="flex gap-4">
+          <NavLink to="/" end className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>Dashboard</NavLink>
+          <NavLink to="/connectors" className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>Connectors</NavLink>
+        </div>
+      </div>
+      <div className="flex items-center gap-4">
+        <span className="text-sm text-gray-400">{user?.email}</span>
+        <span className="text-xs bg-blue-900 text-blue-300 px-2 py-1 rounded">{user?.role}</span>
+        <button onClick={logout} className="text-sm text-gray-400 hover:text-white transition-colors">Sign out</button>
+      </div>
+    </nav>
+  );
+};
+
+const Layout = ({ children }) => (
+  <div className="min-h-screen bg-gray-950 text-white">
+    <Nav />
+    {children}
+  </div>
+);
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -15,7 +43,8 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/" element={<ProtectedRoute><Layout><Dashboard /></Layout></ProtectedRoute>} />
+          <Route path="/connectors" element={<ProtectedRoute><Layout><Connectors /></Layout></ProtectedRoute>} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

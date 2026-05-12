@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '../context/AuthContext';
 import api from '../api';
 
 export default function Dashboard() {
-  const { user, logout } = useAuth();
-  const [stats, setStats] = useState({ msps: 0, tenants: 0, agents: 0, agentsOnline: 0, alerts: 0 });
+  const [stats, setStats] = useState({ msps: 0, tenants: 0, connectors: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,21 +28,7 @@ export default function Dashboard() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white">
-      <nav className="bg-gray-900 border-b border-gray-800 px-6 py-4 flex items-center justify-between">
-        <div>
-          <span className="font-bold text-lg">NetOps Central</span>
-          <span className="text-gray-500 text-sm ml-2">v2.0</span>
-        </div>
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-gray-400">{user?.email}</span>
-          <span className="text-xs bg-blue-900 text-blue-300 px-2 py-1 rounded">{user?.role}</span>
-          <button onClick={logout} className="text-sm text-gray-400 hover:text-white transition-colors">
-            Sign out
-          </button>
-        </div>
-      </nav>
-
+    <div>
       <main className="p-6">
         <h2 className="text-xl font-semibold mb-6">Dashboard</h2>
 

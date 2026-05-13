@@ -4,6 +4,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Connectors from './pages/Connectors';
 import Users from './pages/Users';
+import PSA from './pages/PSA';
 
 const Nav = () => {
   const { user, logout } = useAuth();
@@ -15,6 +16,7 @@ const Nav = () => {
           <NavLink to="/" end className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>Dashboard</NavLink>
           <NavLink to="/connectors" className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>Connectors</NavLink>
           <NavLink to="/users" className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>Users</NavLink>
+	  <NavLink to="/psa" className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>PSA</NavLink>
 	 </div>
       </div>
       <div className="flex items-center gap-4">
@@ -48,6 +50,7 @@ export default function App() {
           <Route path="/" element={<ProtectedRoute><Layout><Dashboard /></Layout></ProtectedRoute>} />
           <Route path="/connectors" element={<ProtectedRoute><Layout><Connectors /></Layout></ProtectedRoute>} />
           <Route path="/users" element={<ProtectedRoute><Layout><Users /></Layout></ProtectedRoute>} />
+	  <Route path="/psa" element={<ProtectedRoute><Layout><PSA /></Layout></ProtectedRoute>} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

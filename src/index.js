@@ -16,6 +16,7 @@ const deviceRoutes = require('./routes/devices');
 const userRoutes = require('./routes/users');
 const queueRoutes = require('./routes/queue');
 const { createWorker, scheduleAllConnectors } = require('./jobs/syncConnectors');
+const psaRoutes = require('./routes/psa');
 
 app.use(helmet());
 app.use(cors());
@@ -30,6 +31,7 @@ app.use('/api/alerts', alertRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/queue', queueRoutes);
+app.use('/api/psa', psaRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', version: '2.0.0', timestamp: new Date().toISOString() });

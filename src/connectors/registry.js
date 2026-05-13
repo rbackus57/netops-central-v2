@@ -2,12 +2,14 @@ const TacticalRMMConnector = require('./TacticalRMMConnector');
 const UntangleConnector = require('./UntangleConnector');
 const WebrootConnector = require('./WebrootConnector');
 const AzureBackupConnector = require('./AzureBackupConnector');
+const ITFlowConnector = require('./ITFlowConnector');
 
 const REGISTRY = {
   TACTICAL_RMM: TacticalRMMConnector,
   UNTANGLE_ETM: UntangleConnector,
   WEBROOT_MSP: WebrootConnector,
   AZURE_BACKUP: AzureBackupConnector,
+  ITFLOW: ITFlowConnector,
 };
 
 const getConnector = (connectorRecord) => {

@@ -14,6 +14,8 @@ const agentRoutes = require('./routes/agents');
 const alertRoutes = require('./routes/alerts');
 const deviceRoutes = require('./routes/devices');
 const userRoutes = require('./routes/users');
+const queueRoutes = require('./routes/queue');
+const { createWorker, scheduleAllConnectors } = require('./jobs/syncConnectors');
 
 app.use(helmet());
 app.use(cors());
@@ -27,6 +29,7 @@ app.use('/api/agents', agentRoutes);
 app.use('/api/alerts', alertRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/queue', queueRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', version: '2.0.0', timestamp: new Date().toISOString() });
@@ -36,6 +39,10 @@ app.use(express.static(path.join(__dirname, '../public')));
 app.get('/{*path}', (req, res) => {
   res.sendFile(path.join(__dirname, '../public', 'index.html'));
 });
+
+// Start BullMQ worker and schedule connectors
+const worker = createWorker();
+scheduleAllConnectors().catch(err => console.error('Failed to schedule connectors:', err));
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {

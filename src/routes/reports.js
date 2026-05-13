@@ -1,0 +1,130 @@
+const express = require('express');
+const router = express.Router();
+const { authenticate, authorize } = require('../middleware/auth');
+const prisma = require('../prisma');
+
+router.get('/executive-summary', authenticate, authorize('SUPER_ADMIN', 'MSP_ADMIN'), async (req, res) => {
+  try {
+    const [msps, tenants, agents, devices, alerts, connectors] = await Promise.all([
+      prisma.msp.findMany({ include: { _count: { select: { tenants: true, users: true } } } }),
+      prisma.tenant.findMany({
+        include: {
+          msp: { select: { name: true } },
+          _count: { select: { agents: true, devices: true, alerts: true } }
+        }
+      }),
+      prisma.agent.findMany({ select: { isOnline: true, connectorType: true, tenantId: true } }),
+      prisma.device.findMany({ select: { isOnline: true, connectorType: true, tenantId: true } }),
+      prisma.alert.findMany({
+        where: { isResolved: false },
+        select: { severity: true, connectorType: true, tenantId: true, createdAt: true }
+      }),
+      prisma.connector.findMany({
+        select: { type: true, label: true, isActive: true, lastSyncAt: true, syncStatus: true }
+      }),
+    ]);
+
+    const agentsOnline = agents.filter(a => a.isOnline).length;
+    const devicesOnline = devices.filter(d => d.isOnline).length;
+    const connectorsHealthy = connectors.filter(c => c.syncStatus === 'ok').length;
+
+    const alertsBySeverity = {
+      CRITICAL: alerts.filter(a => a.severity === 'CRITICAL').length,
+      HIGH: alerts.filter(a => a.severity === 'HIGH').length,
+      MEDIUM: alerts.filter(a => a.severity === 'MEDIUM').length,
+      LOW: alerts.filter(a => a.severity === 'LOW').length,
+      INFO: alerts.filter(a => a.severity === 'INFO').length,
+    };
+
+    const tenantSummaries = tenants.map(t => ({
+      id: t.id,
+      name: t.name,
+      msp: t.msp?.name,
+      isActive: t.isActive,
+      agents: t._count.agents,
+      agentsOnline: agents.filter(a => a.tenantId === t.id && a.isOnline).length,
+      devices: t._count.devices,
+      alerts: t._count.alerts,
+      criticalAlerts: alerts.filter(a => a.tenantId === t.id && a.severity === 'CRITICAL').length,
+      highAlerts: alerts.filter(a => a.tenantId === t.id && a.severity === 'HIGH').length,
+    }));
+
+    return res.json({
+      generatedAt: new Date().toISOString(),
+      platform: {
+        msps: msps.length,
+        tenants: tenants.length,
+        connectors: connectors.length,
+        connectorsHealthy,
+      },
+      endpoints: {
+        agents: agents.length,
+        agentsOnline,
+        agentsOffline: agents.length - agentsOnline,
+        devices: devices.length,
+        devicesOnline,
+      },
+      alerts: {
+        total: alerts.length,
+        bySeverity: alertsBySeverity,
+      },
+      connectors: connectors.map(c => ({
+        type: c.type,
+        label: c.label,
+        isActive: c.isActive,
+        lastSyncAt: c.lastSyncAt,
+        syncStatus: c.syncStatus,
+      })),
+      tenants: tenantSummaries,
+    });
+  } catch (err) {
+    console.error('executive summary error:', err.message);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+router.get('/agent-health', authenticate, authorize('SUPER_ADMIN', 'MSP_ADMIN'), async (req, res) => {
+  try {
+    const agents = await prisma.agent.findMany({
+      orderBy: [{ isOnline: 'desc' }, { hostname: 'asc' }],
+      include: {
+        tenant: { select: { name: true, msp: { select: { name: true } } } }
+      }
+    });
+
+    const online = agents.filter(a => a.isOnline).length;
+    const offline = agents.filter(a => !a.isOnline).length;
+
+    const byConnector = agents.reduce((acc, a) => {
+      acc[a.connectorType] = (acc[a.connectorType] || 0) + 1;
+      return acc;
+    }, {});
+
+    const byPlatform = agents.reduce((acc, a) => {
+      const plat = a.platform || 'unknown';
+      acc[plat] = (acc[plat] || 0) + 1;
+      return acc;
+    }, {});
+
+    const offlineAgents = agents.filter(a => !a.isOnline).map(a => ({
+      ...a,
+      offlineSince: a.lastSeenAt
+        ? Math.round((Date.now() - new Date(a.lastSeenAt)) / 1000 / 60 / 60)
+        : null,
+    }));
+
+    return res.json({
+      generatedAt: new Date().toISOString(),
+      summary: { total: agents.length, online, offline },
+      byConnector,
+      byPlatform,
+      agents,
+      offlineAgents,
+    });
+  } catch (err) {
+    console.error('agent health report error:', err.message);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+module.exports = router;

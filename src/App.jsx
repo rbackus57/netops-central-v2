@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Connectors from './pages/Connectors';
+import Users from './pages/Users';
 
 const Nav = () => {
   const { user, logout } = useAuth();
@@ -13,7 +14,8 @@ const Nav = () => {
         <div className="flex gap-4">
           <NavLink to="/" end className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>Dashboard</NavLink>
           <NavLink to="/connectors" className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>Connectors</NavLink>
-        </div>
+          <NavLink to="/users" className={({ isActive }) => `text-sm ${isActive ? 'text-white' : 'text-gray-400 hover:text-white'}`}>Users</NavLink>
+	 </div>
       </div>
       <div className="flex items-center gap-4">
         <span className="text-sm text-gray-400">{user?.email}</span>
@@ -45,6 +47,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/" element={<ProtectedRoute><Layout><Dashboard /></Layout></ProtectedRoute>} />
           <Route path="/connectors" element={<ProtectedRoute><Layout><Connectors /></Layout></ProtectedRoute>} />
+          <Route path="/users" element={<ProtectedRoute><Layout><Users /></Layout></ProtectedRoute>} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

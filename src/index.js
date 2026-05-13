@@ -13,6 +13,7 @@ const connectorRoutes = require('./routes/connectors');
 const agentRoutes = require('./routes/agents');
 const alertRoutes = require('./routes/alerts');
 const deviceRoutes = require('./routes/devices');
+const userRoutes = require('./routes/users');
 
 app.use(helmet());
 app.use(cors());
@@ -25,6 +26,7 @@ app.use('/api/connectors', connectorRoutes);
 app.use('/api/agents', agentRoutes);
 app.use('/api/alerts', alertRoutes);
 app.use('/api/devices', deviceRoutes);
+app.use('/api/users', userRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', version: '2.0.0', timestamp: new Date().toISOString() });

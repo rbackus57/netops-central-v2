@@ -15,6 +15,14 @@ const REPORTS = [
     icon: '🖥',
     color: 'green',
   },
+  {
+     to: '/reports/patch-compliance',
+     title: 'Patch Compliance',
+     description: 'Agent patch status across all tenants — pending updates, reboot requirements, and overall compliance rate.',
+     icon: '🔧',
+     color: 'orange' ,
+  }, 
+
 ];
 
 export default function Reports() {

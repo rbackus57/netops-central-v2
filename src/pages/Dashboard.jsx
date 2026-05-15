@@ -39,20 +39,23 @@ export default function Dashboard() {
   const [alerts, setAlerts] = useState([]);
   const [connectors, setConnectors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [psa, setPsa] = useState(null);
 
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [agentsRes, devicesRes, alertsRes, connectorsRes] = await Promise.all([
-          api.get('/agents'),
-          api.get('/devices'),
-          api.get('/alerts'),
-          api.get('/connectors'),
-        ]);
-        setAgents(agentsRes.data);
-        setDevices(devicesRes.data);
-        setAlerts(alertsRes.data);
-        setConnectors(connectorsRes.data);
+    const [agentsRes, devicesRes, alertsRes, connectorsRes, psaRes] = await Promise.all([
+	  api.get('/agents'),
+	  api.get('/devices'),
+	  api.get('/alerts'),
+	  api.get('/connectors'),
+	  api.get('/psa/summary').catch(() => ({ data: null })),
+	]);
+	setAgents(agentsRes.data);
+	setDevices(devicesRes.data);
+	setAlerts(alertsRes.data);
+	setConnectors(connectorsRes.data);
+	setPsa(psaRes.data);		
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err);
       } finally {
@@ -123,6 +126,13 @@ export default function Dashboard() {
           color="purple"
           sub="healthy"
         />
+	<SummaryCard
+	  label="Open Tickets"
+	  value={psa ? psa.open : '—'}
+	  color={psa?.open > 0 ? 'orange' : 'green'}
+	  sub={psa ? `${psa.tickets} total tickets` : 'PSA not synced'}
+	  link="/psa"
+	/>
       </div>
 
       {/* Unified Endpoint Table */}
@@ -256,18 +266,30 @@ export default function Dashboard() {
   );
 }
 
-function SummaryCard({ label, value, color, sub }) {
+function SummaryCard({ label, value, color, sub, link }) {
   const colors = {
     green: 'text-green-400',
     blue: 'text-blue-400',
     purple: 'text-purple-400',
     red: 'text-red-400',
+    orange: 'text-orange-400',
   };
-  return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
+
+  const content = (
+    <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 h-full">
       <p className="text-gray-400 text-sm">{label}</p>
       <p className={`text-3xl font-bold mt-1 ${colors[color]}`}>{value}</p>
       {sub && <p className="text-gray-600 text-xs mt-1">{sub}</p>}
     </div>
   );
+
+  if (link) {
+    return (
+      <a href={link} className="block hover:scale-[1.02] transition-transform">
+        {content}
+      </a>
+    );
+  }
+
+  return content;
 }

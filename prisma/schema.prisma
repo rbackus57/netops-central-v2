@@ -140,6 +140,8 @@ model Agent {
   isOnline       Boolean  @default(false)
   lastSeenAt     DateTime?
   agentVersion   String?
+  hasPatchesPending Boolean  @default(false)
+  needsReboot      Boolean  @default(false)
   tags           String[]
   rawData        Json?
   createdAt      DateTime @default(now())

@@ -127,4 +127,30 @@ router.get('/agent-health', authenticate, authorize('SUPER_ADMIN', 'MSP_ADMIN'),
   }
 });
 
+router.get('/patch-compliance', authenticate, authorize('SUPER_ADMIN', 'MSP_ADMIN'), async (req, res) => {
+  try {
+    const agents = await prisma.agent.findMany({
+      orderBy: [{ hasPatchesPending: 'desc' }, { needsReboot: 'desc' }, { hostname: 'asc' }],
+      include: {
+        tenant: { select: { name: true, msp: { select: { name: true } } } }
+      }
+    });
+
+    const total = agents.length;
+    const patchesPending = agents.filter(a => a.hasPatchesPending).length;
+    const needsReboot = agents.filter(a => a.needsReboot).length;
+    const fullyPatched = agents.filter(a => !a.hasPatchesPending && !a.needsReboot).length;
+    const complianceRate = total > 0 ? Math.round(fullyPatched / total * 100) : 100;
+
+    return res.json({
+      generatedAt: new Date().toISOString(),
+      summary: { total, patchesPending, needsReboot, fullyPatched, complianceRate },
+      agents,
+    });
+  } catch (err) {
+    console.error('patch compliance report error:', err.message);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;

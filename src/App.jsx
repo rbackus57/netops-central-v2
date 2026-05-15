@@ -12,6 +12,7 @@ import Tenants from './pages/Tenants';
 import Reports from './pages/Reports';
 import ReportExecutiveSummary from './pages/ReportExecutiveSummary';
 import ReportAgentHealth from './pages/ReportAgentHealth';
+import ReportPatchCompliance from './pages/ReportPatchCompliance';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', to: '/', end: true },
@@ -222,7 +223,8 @@ export default function App() {
           <Route path="/reports" element={<ProtectedRoute><Layout><Reports /></Layout></ProtectedRoute>} />
           <Route path="/reports/executive-summary" element={<ProtectedRoute><Layout><ReportExecutiveSummary /></Layout></ProtectedRoute>} />
           <Route path="/reports/agent-health" element={<ProtectedRoute><Layout><ReportAgentHealth /></Layout></ProtectedRoute>} />
-        </Routes>
+         <Route path="/reports/patch-compliance" element={<ProtectedRoute><Layout><ReportPatchCompliance /></Layout></ProtectedRoute>} />
+	 </Routes>
       </BrowserRouter>
     </AuthProvider>
   );

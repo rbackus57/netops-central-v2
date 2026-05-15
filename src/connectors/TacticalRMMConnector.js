@@ -53,6 +53,8 @@ class TacticalRMMConnector extends BaseConnector {
             agentVersion: agent.version,
             tags: agent.site_name ? [agent.site_name] : [],
             rawData: agent,
+	    hasPatchesPending: agent.has_patches_pending || false,
+	    needsReboot: agent.needs_reboot || false,
           },
           create: {
             tenantId: this.tenantId,
@@ -67,7 +69,10 @@ class TacticalRMMConnector extends BaseConnector {
             agentVersion: agent.version,
             tags: agent.site_name ? [agent.site_name] : [],
             rawData: agent,
+	    hasPatchesPending: agent.has_patches_pending || false,
+	    needsReboot: agent.needs_reboot || false,
           }
+
         });
       }
 

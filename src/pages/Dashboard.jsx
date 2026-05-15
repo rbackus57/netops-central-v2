@@ -6,6 +6,7 @@ const CONNECTOR_COLORS = {
   UNTANGLE_ETM: 'bg-orange-900 text-orange-300',
   AZURE_BACKUP: 'bg-cyan-900 text-cyan-300',
   WEBROOT_MSP: 'bg-green-900 text-green-300',
+  ITFLOW: 'bg-purple-900 text-purple-300',
   DEFAULT: 'bg-gray-800 text-gray-400',
 };
 
@@ -71,6 +72,25 @@ export default function Dashboard() {
     ...agents.map(a => ({ ...a, _kind: 'agent' })),
     ...devices.map(d => ({ ...d, _kind: 'device' })),
   ].sort((a, b) => (b.isOnline ? 1 : 0) - (a.isOnline ? 1 : 0));
+
+  const handleResolveAlert = async (id) => {
+    try {
+      await api.patch(`/alerts/${id}/resolve`);
+      setAlerts(a => a.filter(alert => alert.id !== id));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleResolveAllAlerts = async () => {
+    if (!confirm('Resolve all active alerts?')) return;
+    try {
+      await api.patch('/alerts/resolve-all');
+      setAlerts([]);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   if (loading) return <div className="p-6 text-gray-400">Loading...</div>;
 
@@ -158,7 +178,17 @@ export default function Dashboard() {
       <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
           <h3 className="font-semibold text-white">Active Alerts</h3>
-          <span className="text-sm text-gray-400">{alerts.length} open</span>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-gray-400">{alerts.length} open</span>
+            {alerts.length > 0 && (
+              <button
+                onClick={handleResolveAllAlerts}
+                className="text-xs bg-red-900/40 hover:bg-red-900 text-red-300 px-3 py-1 rounded transition-colors"
+              >
+                Resolve All
+              </button>
+            )}
+          </div>
         </div>
         {alerts.length === 0 ? (
           <div className="px-5 py-8 text-center text-gray-500">
@@ -178,9 +208,17 @@ export default function Dashboard() {
                   <p className="text-white text-sm">{alert.title}</p>
                   {alert.message && <p className="text-gray-500 text-xs mt-0.5">{alert.message}</p>}
                 </div>
-                <span className="text-gray-600 text-xs whitespace-nowrap">
-                  {new Date(alert.createdAt).toLocaleString()}
-                </span>
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  <span className="text-gray-600 text-xs">
+                    {new Date(alert.createdAt).toLocaleString()}
+                  </span>
+                  <button
+                    onClick={() => handleResolveAlert(alert.id)}
+                    className="text-xs bg-gray-800 hover:bg-green-900 hover:text-green-300 text-gray-400 px-3 py-1.5 rounded transition-colors"
+                  >
+                    Resolve
+                  </button>
+                </div>
               </div>
             ))}
           </div>

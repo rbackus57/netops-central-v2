@@ -27,7 +27,8 @@ model Msp {
 
   tenants      Tenant[]
   users        User[]
-  connectors   Connector[]
+  connectors     Connector[]
+  billingProfile MspBillingProfile?
 
   @@map("msps")
 }
@@ -227,6 +228,102 @@ model Job {
   tenant       Tenant?  @relation(fields: [tenantId], references: [id])
 
   @@map("jobs")
+}
+
+// ─── BILLING ──────────────────────────────────────────────────────
+
+model BillingTier {
+  id             String   @id @default(uuid())
+  name           String
+  minTenants     Int
+  maxTenants     Int?     // null = unlimited
+  pricePerTenant Decimal  @db.Decimal(10, 2)
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("billing_tiers")
+}
+
+model MspBillingProfile {
+  id                    String       @id @default(uuid())
+  mspId                 String       @unique
+  billingContactName    String?
+  billingContactEmail   String?
+  billingAddress        String?
+  billingCity           String?
+  billingState          String?
+  billingZip            String?
+  billingCycle          BillingCycle @default(MONTHLY)
+  paymentTerms          PaymentTerms @default(NET30)
+  customPricePerTenant  Decimal?     @db.Decimal(10, 2)
+  platformFeeOverride   Decimal?     @db.Decimal(10, 2)
+  notes                 String?
+  qbCustomerId          String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  msp                   Msp          @relation(fields: [mspId], references: [id])
+  subscription          MspSubscription?
+  snapshots             MonthlyBillingSnapshot[]
+
+  @@map("msp_billing_profiles")
+}
+
+model MspSubscription {
+  id                String            @id @default(uuid())
+  mspId             String            @unique
+  billingProfileId  String            @unique
+  hasRMM            Boolean           @default(false)
+  rmmMonthlyFee     Decimal           @default(50.00) @db.Decimal(10, 2)
+  rmmPerAgentFee    Decimal           @default(2.00)  @db.Decimal(10, 2)
+  hasPSA            Boolean           @default(false)
+  psaMonthlyFee     Decimal           @default(30.00) @db.Decimal(10, 2)
+  perConnectorFee   Decimal           @default(10.00) @db.Decimal(10, 2)
+  billableConnectors ConnectorType[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  billingProfile    MspBillingProfile @relation(fields: [billingProfileId], references: [id])
+
+  @@map("msp_subscriptions")
+}
+
+model MonthlyBillingSnapshot {
+  id               String            @id @default(uuid())
+  billingProfileId String
+  snapshotMonth    String            // YYYY-MM
+  tenantCount      Int
+  agentCount       Int
+  tierName         String
+  pricePerTenant   Decimal           @db.Decimal(10, 2)
+  platformFee      Decimal           @default(0) @db.Decimal(10, 2)
+  rmmFee           Decimal           @default(0) @db.Decimal(10, 2)
+  psaFee           Decimal           @default(0) @db.Decimal(10, 2)
+  connectorFee     Decimal           @default(0) @db.Decimal(10, 2)
+  totalAmount      Decimal           @db.Decimal(10, 2)
+  exportedAt       DateTime?
+  notes            String?
+  createdAt        DateTime          @default(now())
+
+  billingProfile   MspBillingProfile @relation(fields: [billingProfileId], references: [id])
+
+  @@unique([billingProfileId, snapshotMonth])
+  @@map("monthly_billing_snapshots")
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+enum PaymentTerms {
+  NET15
+  NET30
+  NET45
+  DUE_ON_RECEIPT
 }
 
 enum JobStatus {

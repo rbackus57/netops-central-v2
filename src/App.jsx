@@ -13,6 +13,9 @@ import Reports from './pages/Reports';
 import ReportExecutiveSummary from './pages/ReportExecutiveSummary';
 import ReportAgentHealth from './pages/ReportAgentHealth';
 import ReportPatchCompliance from './pages/ReportPatchCompliance';
+import BillingDashboard from './pages/BillingDashboard';
+import BillingSettings from './pages/BillingSettings';
+import MSPBillingProfile from './pages/MSPBillingProfile';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', to: '/', end: true },
@@ -28,7 +31,8 @@ const NAV_ITEMS = [
     children: [
       { label: 'PSA / Tickets', to: '/psa' },
       { label: 'Reports', to: '/reports' },
-    ]
+      { label: 'Billing', to: '/billing' }, 
+   ]
   },
   {
     label: 'Administration',
@@ -36,6 +40,7 @@ const NAV_ITEMS = [
       { label: 'MSPs', to: '/msps' },
       { label: 'Tenants', to: '/tenants' },
       { label: 'Users', to: '/users' },
+      { label: 'Billing Settings', to: '/billing/settings' },
     ]
   },
 ];
@@ -224,6 +229,9 @@ export default function App() {
           <Route path="/reports/executive-summary" element={<ProtectedRoute><Layout><ReportExecutiveSummary /></Layout></ProtectedRoute>} />
           <Route path="/reports/agent-health" element={<ProtectedRoute><Layout><ReportAgentHealth /></Layout></ProtectedRoute>} />
          <Route path="/reports/patch-compliance" element={<ProtectedRoute><Layout><ReportPatchCompliance /></Layout></ProtectedRoute>} />
+	 <Route path="/billing" element={<ProtectedRoute><Layout><BillingDashboard /></Layout></ProtectedRoute>} />
+	 <Route path="/billing/settings" element={<ProtectedRoute><Layout><BillingSettings /></Layout></ProtectedRoute>} />
+	 <Route path="/billing/profile/:mspId" element={<ProtectedRoute><Layout><MSPBillingProfile /></Layout></ProtectedRoute>} />
 	 </Routes>
       </BrowserRouter>
     </AuthProvider>

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import api from '../api';
+import { useNavigate } from 'react-router-dom';
 
 export default function MSPs() {
   const [msps, setMsps] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editMsp, setEditMsp] = useState(null);
+  const navigate = useNavigate();
 
   const fetchMsps = async () => {
     try {
@@ -61,13 +63,21 @@ export default function MSPs() {
                       {msp.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="px-5 py-3">
-                    <button
-                      onClick={() => { setEditMsp(msp); setShowForm(true); }}
-                      className="text-xs text-gray-400 hover:text-white transition-colors"
-                    >
-                      Edit
-                    </button>
+		  <td className="px-5 py-3">
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => { setEditMsp(msp); setShowForm(true); }}
+                        className="text-xs text-gray-400 hover:text-white transition-colors"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => navigate(`/billing/profile/${msp.id}`)}
+                        className="text-xs text-blue-400 hover:text-blue-200 transition-colors"
+                      >
+                        Billing
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

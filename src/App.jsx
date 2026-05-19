@@ -16,6 +16,7 @@ import ReportPatchCompliance from './pages/ReportPatchCompliance';
 import BillingDashboard from './pages/BillingDashboard';
 import BillingSettings from './pages/BillingSettings';
 import MSPBillingProfile from './pages/MSPBillingProfile';
+import Onboarding from './pages/Onboarding';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', to: '/', end: true },
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
       { label: 'PSA / Tickets', to: '/psa' },
       { label: 'Reports', to: '/reports' },
       { label: 'Billing', to: '/billing' }, 
+      { label: 'Onboarding', to: '/onboarding' },
    ]
   },
   {
@@ -232,6 +234,7 @@ export default function App() {
 	 <Route path="/billing" element={<ProtectedRoute><Layout><BillingDashboard /></Layout></ProtectedRoute>} />
 	 <Route path="/billing/settings" element={<ProtectedRoute><Layout><BillingSettings /></Layout></ProtectedRoute>} />
 	 <Route path="/billing/profile/:mspId" element={<ProtectedRoute><Layout><MSPBillingProfile /></Layout></ProtectedRoute>} />
+	 <Route path="/onboarding" element={<ProtectedRoute><Layout><Onboarding /></Layout></ProtectedRoute>} />
 	 </Routes>
       </BrowserRouter>
     </AuthProvider>

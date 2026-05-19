@@ -77,7 +77,7 @@ const upsertBillingProfile = async (req, res) => {
     billingContactName, billingContactEmail, billingAddress,
     billingCity, billingState, billingZip, billingCycle,
     paymentTerms, customPricePerTenant, platformFeeOverride,
-    notes, qbCustomerId,
+    notes, qbCustomerId, taxable, taxRate,
     // subscription fields
     hasRMM, rmmMonthlyFee, rmmPerAgentFee,
     hasPSA, psaMonthlyFee, perConnectorFee, billableConnectors
@@ -90,7 +90,7 @@ const upsertBillingProfile = async (req, res) => {
         billingContactName, billingContactEmail, billingAddress,
         billingCity, billingState, billingZip, billingCycle,
         paymentTerms, customPricePerTenant, platformFeeOverride,
-        notes, qbCustomerId,
+        notes, qbCustomerId,taxable, taxRate,
       },
       create: {
         mspId, billingContactName, billingContactEmail, billingAddress,
@@ -98,7 +98,8 @@ const upsertBillingProfile = async (req, res) => {
         billingCycle: billingCycle || 'MONTHLY',
         paymentTerms: paymentTerms || 'NET30',
         customPricePerTenant, platformFeeOverride, notes, qbCustomerId,
-      }
+        taxable: taxable ?? false, taxRate,
+	}
     });
 
     // Upsert subscription
@@ -182,8 +183,11 @@ const generateSnapshot = async (req, res) => {
     const connectorFee = sub?.billableConnectors?.length
       ? sub.billableConnectors.length * parseFloat(sub.perConnectorFee)
       : 0;
-
-    const totalAmount = platformFee + rmmFee + psaFee + connectorFee;
+ 
+    const subtotal = platformFee + rmmFee + psaFee + connectorFee;
+    const taxRate = profile.taxable && profile.taxRate ? parseFloat(profile.taxRate) : 0;
+    const taxAmount = subtotal * taxRate;
+    const totalAmount = subtotal + taxAmount;
 
     const snapshot = await prisma.monthlyBillingSnapshot.upsert({
       where: {
@@ -196,20 +200,21 @@ const generateSnapshot = async (req, res) => {
         tenantCount, agentCount,
         tierName: activeTier.name,
         pricePerTenant,
-        platformFee, rmmFee, psaFee, connectorFee, totalAmount,
+	platformFee, rmmFee, psaFee, connectorFee, subtotal, taxAmount, totalAmount,
       },
       create: {
         billingProfileId: profile.id,
         snapshotMonth, tenantCount, agentCount,
         tierName: activeTier.name,
         pricePerTenant,
-        platformFee, rmmFee, psaFee, connectorFee, totalAmount,
+        platformFee, rmmFee, psaFee, connectorFee, subtotal, taxAmount, totalAmount,
       }
     });
 
     return res.json({ snapshot, mspName: profile.msp.name });
   } catch (err) {
     console.error('generateSnapshot error:', err.message);
+     console.error('generateSnapshot stack:', err.stack);	
     return res.status(500).json({ error: 'Internal server error' });
   }
 };
@@ -289,8 +294,17 @@ const exportCSV = async (req, res) => {
         ].join(','));
       }
 
-      // Mark as exported
-      await prisma.monthlyBillingSnapshot.update({
+      // Tax line
+      if (parseFloat(snap.taxAmount) > 0) {
+        rows.push([
+          `"${mspName}"`, date, 'Sales-Tax',
+          `"Sales tax (${(parseFloat(snap.billingProfile.taxRate) * 100).toFixed(2)}%)"`,
+          1, snap.taxAmount, snap.taxAmount
+        ].join(','));
+      }
+
+      // Mark as exported 
+     await prisma.monthlyBillingSnapshot.update({
         where: { id: snap.id },
         data: { exportedAt: new Date() }
       });

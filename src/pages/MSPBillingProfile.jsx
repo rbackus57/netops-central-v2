@@ -32,6 +32,8 @@ export default function MSPBillingProfile() {
     platformFeeOverride: '',
     notes: '',
     qbCustomerId: '',
+    taxable: false,
+    taxRate: '',
     hasRMM: false,
     rmmMonthlyFee: '50.00',
     rmmPerAgentFee: '2.00',
@@ -66,7 +68,9 @@ export default function MSPBillingProfile() {
             platformFeeOverride: p.platformFeeOverride || '',
             notes: p.notes || '',
             qbCustomerId: p.qbCustomerId || '',
-            hasRMM: sub?.hasRMM || false,
+	    taxable: p.taxable || false,
+            taxRate: p.taxRate || '',
+	    hasRMM: sub?.hasRMM || false,
             rmmMonthlyFee: sub?.rmmMonthlyFee || '50.00',
             rmmPerAgentFee: sub?.rmmPerAgentFee || '2.00',
             hasPSA: sub?.hasPSA || false,
@@ -97,6 +101,7 @@ export default function MSPBillingProfile() {
         rmmPerAgentFee: parseFloat(form.rmmPerAgentFee),
         psaMonthlyFee: parseFloat(form.psaMonthlyFee),
         perConnectorFee: parseFloat(form.perConnectorFee),
+	taxRate: form.taxRate ? parseFloat(form.taxRate) : null,
       });
       setSuccess('Billing profile saved successfully');
     } catch (err) {
@@ -206,6 +211,22 @@ export default function MSPBillingProfile() {
               <input value={form.qbCustomerId} onChange={e => setForm(f => ({ ...f, qbCustomerId: e.target.value }))}
                 className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2.5 text-sm"
                 placeholder="For future QB Online integration" />
+            </div>
+	    <div className="col-span-2">
+              <div className="flex items-center gap-3 mb-2">
+                <input type="checkbox" id="taxable" checked={form.taxable}
+                  onChange={e => setForm(f => ({ ...f, taxable: e.target.checked }))} className="w-4 h-4" />
+                <label htmlFor="taxable" className="text-sm text-gray-400">Taxable</label>
+              </div>
+              {form.taxable && (
+                <div>
+                  <label className="block text-sm text-gray-400 mb-1">Tax Rate (e.g. 0.0600 for 6%)</label>
+                  <input type="number" step="0.0001" value={form.taxRate}
+                    onChange={e => setForm(f => ({ ...f, taxRate: e.target.value }))}
+                    className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2.5 text-sm"
+                    placeholder="0.0600" />
+                </div>
+              )}
             </div>
           </div>
         </div>

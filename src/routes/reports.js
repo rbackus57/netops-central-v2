@@ -169,4 +169,44 @@ router.get('/patch-summary', authenticate, async (req, res) => {
   }
 });
 
+router.get('/backup-status', authenticate, authorize('SUPER_ADMIN', 'MSP_ADMIN'), async (req, res) => {
+  try {
+    const jobs = await prisma.backupJob.findMany({
+      orderBy: { startTime: 'desc' },
+      include: {
+        tenant: { select: { name: true, msp: { select: { name: true } } } }
+      }
+    });
+
+    const total = jobs.length;
+    const succeeded = jobs.filter(j => j.status === 'Completed').length;
+    const failed = jobs.filter(j => j.status === 'Failed').length;
+    const inProgress = jobs.filter(j => j.status === 'InProgress').length;
+    const successRate = total > 0 ? Math.round(succeeded / (succeeded + failed) * 100) : 100;
+
+    const byEntity = {};
+    for (const job of jobs) {
+      const name = job.entityName || 'Unknown';
+      if (!byEntity[name]) byEntity[name] = { name, total: 0, succeeded: 0, failed: 0, lastRun: null, lastStatus: null };
+      byEntity[name].total++;
+      if (job.status === 'Completed') byEntity[name].succeeded++;
+      if (job.status === 'Failed') byEntity[name].failed++;
+      if (!byEntity[name].lastRun || (job.startTime && job.startTime > byEntity[name].lastRun)) {
+        byEntity[name].lastRun = job.startTime;
+        byEntity[name].lastStatus = job.status;
+      }
+    }
+
+    return res.json({
+      generatedAt: new Date().toISOString(),
+      summary: { total, succeeded, failed, inProgress, successRate },
+      byEntity: Object.values(byEntity),
+      recentJobs: jobs.slice(0, 50),
+    });
+  } catch (err) {
+    console.error('backup status report error:', err.message);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;

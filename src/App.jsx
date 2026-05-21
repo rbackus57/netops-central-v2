@@ -17,6 +17,7 @@ import BillingDashboard from './pages/BillingDashboard';
 import BillingSettings from './pages/BillingSettings';
 import MSPBillingProfile from './pages/MSPBillingProfile';
 import Onboarding from './pages/Onboarding';
+import ReportBackupStatus from './pages/ReportBackupStatus';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', to: '/', end: true },
@@ -235,7 +236,8 @@ export default function App() {
 	 <Route path="/billing/settings" element={<ProtectedRoute><Layout><BillingSettings /></Layout></ProtectedRoute>} />
 	 <Route path="/billing/profile/:mspId" element={<ProtectedRoute><Layout><MSPBillingProfile /></Layout></ProtectedRoute>} />
 	 <Route path="/onboarding" element={<ProtectedRoute><Layout><Onboarding /></Layout></ProtectedRoute>} />
-	 </Routes>
+	 <Route path="/reports/backup-status" element={<ProtectedRoute><Layout><ReportBackupStatus /></Layout></ProtectedRoute>} />
+        </Routes>
       </BrowserRouter>
     </AuthProvider>
   );

@@ -23,6 +23,14 @@ const REPORTS = [
      color: 'orange' ,
   }, 
 
+  {
+  to: '/reports/backup-status',
+  title: 'Backup Status',
+  description: 'Azure backup job history — protected items, success rate, duration, and failure details.',
+  icon: '💾',
+  color: 'cyan',
+  },
+
 ];
 
 export default function Reports() {

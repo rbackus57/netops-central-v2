@@ -50,67 +50,110 @@ class AzureBackupConnector extends BaseConnector {
     }
   }
 
-  async sync() {
-    this.log('Starting sync...');
-    try {
-      await this.authenticate();
+async sync() {
+  this.log('Starting sync...');
+  try {
+    await this.authenticate();
 
-      const jobsData = await this.request(
-        `/subscriptions/${this.subscriptionId}/resourceGroups/${this.resourceGroup}/providers/Microsoft.RecoveryServices/vaults/${this.vaultName}/backupJobs?api-version=2023-04-01&$filter=status eq 'Failed' or status eq 'Completed'`
-      );
+    const jobsData = await this.request(
+      `/subscriptions/${this.subscriptionId}/resourceGroups/${this.resourceGroup}/providers/Microsoft.RecoveryServices/vaults/${this.vaultName}/backupJobs?api-version=2023-04-01`
+    );
 
-      const jobs = jobsData.value || [];
-      let failed = 0;
-      let succeeded = 0;
+    const jobs = jobsData.value || [];
+    let failed = 0;
+    let succeeded = 0;
+    let inProgress = 0;
 
-      for (const job of jobs.slice(0, 50)) {
-        const props = job.properties;
-        const status = props?.status;
-        const isResolved = status === 'Completed';
+    for (const job of jobs.slice(0, 100)) {
+      const props = job.properties;
+      const status = props?.status;
+      const startTime = props?.startTime ? new Date(props.startTime) : null;
+      const endTime = props?.endTime ? new Date(props.endTime) : null;
+      const durationMinutes = startTime && endTime
+        ? Math.round((endTime - startTime) / 1000 / 60)
+        : null;
 
-        if (!isResolved) failed++;
-        else succeeded++;
+      if (status === 'Failed') failed++;
+      else if (status === 'Completed') succeeded++;
+      else if (status === 'InProgress') inProgress++;
 
-        if (!isResolved) {
-          await prisma.alert.upsert({
-            where: { id: `azure-${job.name}` },
-            update: {
-              title: `Backup Failed: ${props?.entityFriendlyName || 'Unknown'}`,
-              message: props?.errorDetails?.[0]?.errorMessage || status,
-              severity: 'HIGH',
-              isResolved: false,
-              rawData: job,
-            },
-            create: {
-              id: `azure-${job.name}`,
-              tenantId: this.tenantId,
-              connectorType: 'AZURE_BACKUP',
-              title: `Backup Failed: ${props?.entityFriendlyName || 'Unknown'}`,
-              message: props?.errorDetails?.[0]?.errorMessage || status,
-              severity: 'HIGH',
-              isResolved: false,
-              rawData: job,
-            }
-          });
+      // Upsert backup job
+      await prisma.backupJob.upsert({
+        where: {
+          tenantId_connectorType_externalId: {
+            tenantId: this.tenantId,
+            connectorType: 'AZURE_BACKUP',
+            externalId: job.name,
+          }
+        },
+        update: {
+          jobName: job.name,
+          status,
+          entityName: props?.entityFriendlyName,
+          backupType: props?.backupType,
+          startTime,
+          endTime,
+          durationMinutes,
+          errorMessage: props?.errorDetails?.[0]?.errorMessage || null,
+          rawData: job,
+        },
+        create: {
+          tenantId: this.tenantId,
+          connectorType: 'AZURE_BACKUP',
+          externalId: job.name,
+          jobName: job.name,
+          status,
+          entityName: props?.entityFriendlyName,
+          backupType: props?.backupType,
+          startTime,
+          endTime,
+          durationMinutes,
+          errorMessage: props?.errorDetails?.[0]?.errorMessage || null,
+          rawData: job,
         }
+      });
+
+      // Create alert for failed jobs
+      if (status === 'Failed') {
+        await prisma.alert.upsert({
+          where: { id: `azure-${job.name}` },
+          update: {
+            title: `Backup Failed: ${props?.entityFriendlyName || 'Unknown'}`,
+            message: props?.errorDetails?.[0]?.errorMessage || status,
+            severity: 'HIGH',
+            isResolved: false,
+            rawData: job,
+          },
+          create: {
+            id: `azure-${job.name}`,
+            tenantId: this.tenantId,
+            connectorType: 'AZURE_BACKUP',
+            title: `Backup Failed: ${props?.entityFriendlyName || 'Unknown'}`,
+            message: props?.errorDetails?.[0]?.errorMessage || status,
+            severity: 'HIGH',
+            isResolved: false,
+            rawData: job,
+          }
+        });
       }
-
-      await prisma.connector.update({
-        where: { id: this.id },
-        data: { lastSyncAt: new Date(), syncStatus: 'ok' }
-      });
-
-      this.log(`Sync complete. Failed: ${failed}, Succeeded: ${succeeded}`);
-      return { success: true, failed, succeeded };
-    } catch (err) {
-      await prisma.connector.update({
-        where: { id: this.id },
-        data: { syncStatus: `error: ${err.message}` }
-      });
-      this.error(err.message);
-      return { success: false, error: err.message };
     }
+
+    await prisma.connector.update({
+      where: { id: this.id },
+      data: { lastSyncAt: new Date(), syncStatus: 'ok' }
+    });
+
+    this.log(`Sync complete. Failed: ${failed}, Succeeded: ${succeeded}, InProgress: ${inProgress}`);
+    return { success: true, failed, succeeded, inProgress, total: jobs.length };
+  } catch (err) {
+    await prisma.connector.update({
+      where: { id: this.id },
+      data: { syncStatus: `error: ${err.message}` }
+    });
+    this.error(err.message);
+    return { success: false, error: err.message };
   }
+ }
 }
 
 module.exports = AzureBackupConnector;

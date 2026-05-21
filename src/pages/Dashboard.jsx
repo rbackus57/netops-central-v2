@@ -40,22 +40,25 @@ export default function Dashboard() {
   const [connectors, setConnectors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [psa, setPsa] = useState(null);
+  const [patches, setPatches] = useState(null);
 
   useEffect(() => {
     const fetchAll = async () => {
       try {
-    const [agentsRes, devicesRes, alertsRes, connectorsRes, psaRes] = await Promise.all([
-	  api.get('/agents'),
-	  api.get('/devices'),
-	  api.get('/alerts'),
-	  api.get('/connectors'),
-	  api.get('/psa/summary').catch(() => ({ data: null })),
-	]);
-	setAgents(agentsRes.data);
-	setDevices(devicesRes.data);
-	setAlerts(alertsRes.data);
-	setConnectors(connectorsRes.data);
-	setPsa(psaRes.data);		
+    const [agentsRes, devicesRes, alertsRes, connectorsRes, psaRes, patchRes] = await Promise.all([
+      api.get('/agents'),
+      api.get('/devices'),
+      api.get('/alerts'),
+      api.get('/connectors'),
+      api.get('/psa/summary').catch(() => ({ data: null })),
+      api.get('/reports/patch-summary').catch(() => ({ data: null })),
+    ]);
+setAgents(agentsRes.data);
+setDevices(devicesRes.data);
+setAlerts(alertsRes.data);
+setConnectors(connectorsRes.data);
+setPsa(psaRes.data);
+setPatches(patchRes.data);		
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err);
       } finally {
@@ -101,7 +104,7 @@ export default function Dashboard() {
     <div className="p-6 space-y-6">
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
         <SummaryCard
           label="Agents Online"
           value={`${agentsOnline}/${agents.length}`}
@@ -133,6 +136,34 @@ export default function Dashboard() {
 	  sub={psa ? `${psa.tickets} total tickets` : 'PSA not synced'}
 	  link="/psa"
 	/>
+        <a href="/reports/patch-compliance" className="block hover:scale-[1.02] transition-transform">
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 h-full">
+            <p className="text-gray-400 text-sm">Patch Compliance</p>
+            <p className={`text-3xl font-bold mt-1 ${
+              !patches ? 'text-gray-600' :
+              patches.complianceRate >= 90 ? 'text-green-400' :
+              patches.complianceRate >= 70 ? 'text-yellow-400' :
+              'text-red-400'
+            }`}>
+              {patches ? `${patches.complianceRate}%` : '—'}
+            </p>
+            {patches && (
+              <div className="mt-2">
+                <div className="w-full bg-gray-800 rounded-full h-1.5">
+                  <div
+                    className={`h-1.5 rounded-full ${
+                      patches.complianceRate >= 90 ? 'bg-green-500' :
+                      patches.complianceRate >= 70 ? 'bg-yellow-500' :
+                      'bg-red-500'
+                    }`}
+                    style={{ width: `${patches.complianceRate}%` }}
+                  />
+                </div>
+                <p className="text-gray-600 text-xs mt-1">{patches.patchesPending} agents need patches</p>
+              </div>
+            )}
+          </div>
+        </a>
       </div>
 
       {/* Unified Endpoint Table */}

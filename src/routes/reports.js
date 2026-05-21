@@ -153,4 +153,20 @@ router.get('/patch-compliance', authenticate, authorize('SUPER_ADMIN', 'MSP_ADMI
   }
 });
 
+router.get('/patch-summary', authenticate, async (req, res) => {
+  try {
+    const agents = await prisma.agent.findMany({
+      select: { hasPatchesPending: true, needsReboot: true }
+    });
+    const total = agents.length;
+    const patchesPending = agents.filter(a => a.hasPatchesPending).length;
+    const needsReboot = agents.filter(a => a.needsReboot).length;
+    const fullyPatched = agents.filter(a => !a.hasPatchesPending && !a.needsReboot).length;
+    const complianceRate = total > 0 ? Math.round(fullyPatched / total * 100) : 100;
+    return res.json({ total, patchesPending, needsReboot, fullyPatched, complianceRate });
+  } catch (err) {
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;

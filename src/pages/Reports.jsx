@@ -31,6 +31,14 @@ const REPORTS = [
   color: 'cyan',
   },
 
+  {
+  to: '/reports/tickets',
+  title: 'Ticket Report',
+  description: 'PSA ticket summary by client and priority — filter by status, priority, or client.',
+  icon: '🎫',
+  color: 'purple',
+},
+
 ];
 
 export default function Reports() {

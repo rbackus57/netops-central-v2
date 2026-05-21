@@ -209,4 +209,59 @@ router.get('/backup-status', authenticate, authorize('SUPER_ADMIN', 'MSP_ADMIN')
   }
 });
 
+router.get('/tickets', authenticate, authorize('SUPER_ADMIN', 'MSP_ADMIN'), async (req, res) => {
+  try {
+    const connector = await prisma.connector.findFirst({
+      where: { type: 'ITFLOW', isActive: true }
+    });
+    if (!connector) return res.status(404).json({ error: 'No ITFlow connector configured' });
+
+    const cache = connector.credentials?._cache;
+    if (!cache) return res.json({ tickets: [], clients: [], summary: {} });
+
+    const tickets = cache.tickets || [];
+    const clients = cache.clients || [];
+
+    const TICKET_STATUS_MAP = { '1': 'Open', '2': 'Waiting', '3': 'Resolved', '4': 'Closed' };
+
+    const total = tickets.length;
+    const open = tickets.filter(t => t.ticket_status === '1').length;
+    const waiting = tickets.filter(t => t.ticket_status === '2').length;
+    const resolved = tickets.filter(t => t.ticket_status === '3').length;
+    const closed = tickets.filter(t => t.ticket_status === '4').length;
+
+    const byClient = {};
+    for (const ticket of tickets) {
+      const client = clients.find(c => c.client_id === ticket.ticket_client_id);
+      const clientName = client?.client_name || `Client #${ticket.ticket_client_id}`;
+      if (!byClient[clientName]) byClient[clientName] = { name: clientName, total: 0, open: 0, waiting: 0, resolved: 0, closed: 0 };
+      byClient[clientName].total++;
+      const status = TICKET_STATUS_MAP[ticket.ticket_status];
+      if (status) byClient[clientName][status.toLowerCase()]++;
+    }
+
+    const byPriority = {};
+    for (const ticket of tickets) {
+      const priority = ticket.ticket_priority || 'Unknown';
+      byPriority[priority] = (byPriority[priority] || 0) + 1;
+    }
+
+    return res.json({
+      generatedAt: new Date().toISOString(),
+      cachedAt: cache.cachedAt,
+      summary: { total, open, waiting, resolved, closed },
+      byClient: Object.values(byClient),
+      byPriority,
+      tickets: tickets.map(t => ({
+        ...t,
+        ticket_status_label: TICKET_STATUS_MAP[t.ticket_status] || t.ticket_status,
+        client_name: clients.find(c => c.client_id === t.ticket_client_id)?.client_name || `Client #${t.ticket_client_id}`,
+      })),
+    });
+  } catch (err) {
+    console.error('ticket report error:', err.message);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;
